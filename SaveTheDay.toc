@@ -1,0 +1,8 @@
+## Interface: 11508
+## Title: SaveTheDay
+## Notes: Alerts you when nearby players are dying.
+## Author: Runegrail
+## Version: 1.0
+## SavedVariables: SaveTheDayDB
+
+Core.lua
