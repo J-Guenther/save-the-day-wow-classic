@@ -16,16 +16,16 @@ eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 eventFrame:SetScript("OnEvent", function(self, event, arg1)
     if event == "ADDON_LOADED" and arg1 == addonName then
         -- 1. Load DB or create defaults
-        if not SaveTheDayDB then 
-            SaveTheDayDB = CopyTable(defaults) 
+        if not SaveTheDayDB then
+            SaveTheDayDB = CopyTable(defaults)
         end
-        
+
         -- 2. Update DB for new settings (if upgrading from old version)
         if SaveTheDayDB.cooldown == nil then SaveTheDayDB.cooldown = 3 end
         if SaveTheDayDB.loop == nil then SaveTheDayDB.loop = true end
-        
-        print("|cff00ff00SaveTheDay|r loaded. Type /std to test.")
-        
+
+        print("|cff00ff00SaveTheDay|r loaded. Type /std to test. Turn off friendly nameplates (Shift + V) to deactivate addon functionality.")
+
     elseif event == "PLAYER_ENTERING_WORLD" then
         if GetCVar("nameplateShowFriends") == "0" then
             SetCVar("nameplateShowFriends", 1)
@@ -109,18 +109,18 @@ alertFrame:Hide()
 
 local text = alertFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
 text:SetPoint("CENTER")
-text:SetTextColor(1, 0.2, 0.2) 
+text:SetTextColor(1, 0.2, 0.2)
 
 -- Scanner State
 local scanFrame = CreateFrame("Frame")
 local timeSinceLastScan = 0
-local SCAN_INTERVAL = 0.1 
+local SCAN_INTERVAL = 0.1
 local lastSoundTime = 0
-local hasPlayedOnce = false -- State tracker for "Play Once" mode
-local isTesting = false 
+local hasPlayedOnce = false -- State tracker for "Play Sound Once" mode
+local isTesting = false
 
 scanFrame:SetScript("OnUpdate", function(self, elapsed)
-    if isTesting then return end 
+    if isTesting then return end
 
     timeSinceLastScan = timeSinceLastScan + elapsed
     if timeSinceLastScan < SCAN_INTERVAL then return end
@@ -134,11 +134,11 @@ scanFrame:SetScript("OnUpdate", function(self, elapsed)
 
     -- Get Nameplates
     local nameplates = C_NamePlate.GetNamePlates()
-    
+
     for _, plate in pairs(nameplates) do
         local unitFrame = plate.UnitFrame
         local unit = unitFrame and unitFrame.unit
-        
+
         if unit and UnitIsPlayer(unit) and UnitIsFriend("player", unit) then
             local hp = UnitHealth(unit)
             local hpMax = UnitHealthMax(unit)
@@ -147,7 +147,7 @@ scanFrame:SetScript("OnUpdate", function(self, elapsed)
             if hpPercent > 0 and hpPercent <= THRESHOLD then
                 foundDyingPlayer = true
                 dyingName = UnitName(unit)
-                break 
+                break
             end
         end
     end
@@ -155,12 +155,12 @@ scanFrame:SetScript("OnUpdate", function(self, elapsed)
     if foundDyingPlayer and dyingName then
         alertFrame:Show()
         text:SetText("SAVE " .. string.upper(dyingName) .. "!")
-        
+
         -- === SOUND LOGIC ===
         if SaveTheDayDB.sound then
             local COOLDOWN = SaveTheDayDB.cooldown
             local LOOP = SaveTheDayDB.loop
-            
+
             if LOOP then
                 -- MODE: LOOP (Repeat every X seconds)
                 if (GetTime() - lastSoundTime > COOLDOWN) then
@@ -186,18 +186,18 @@ end)
 SLASH_SAVETHEDAY1 = "/std"
 SlashCmdList["SAVETHEDAY"] = function(msg)
     isTesting = true
-    
+
     print("SaveTheDay: Test Mode (5s).")
     alertFrame:Show()
     text:SetText("TEST WARNING!")
-    
+
     -- Force play sound based on current settings logic? 
     -- Or just play once to prove it works? Let's play once.
     if SaveTheDayDB.sound then PlaySound(12867) end
-    
-    C_Timer.After(5, function() 
+
+    C_Timer.After(5, function()
         isTesting = false
-        alertFrame:Hide() 
+        alertFrame:Hide()
         print("SaveTheDay: Test finished.")
     end)
 end

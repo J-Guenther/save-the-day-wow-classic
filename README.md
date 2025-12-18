@@ -1,0 +1,2 @@
+- Put the content of this folder in your `World of Warcraft\_classic_era_\Interface\AddOns\SaveTheDay` folder
+- Have fun saving someones day!
