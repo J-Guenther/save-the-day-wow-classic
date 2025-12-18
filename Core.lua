@@ -18,6 +18,7 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1)
         
     elseif event == "PLAYER_ENTERING_WORLD" then
         -- Force Friendly Nameplates ON so we can scan
+        -- (We need them visible to read their health)
         if GetCVar("nameplateShowFriends") == "0" then
             SetCVar("nameplateShowFriends", 1)
         end
@@ -34,6 +35,7 @@ local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
 title:SetPoint("TOPLEFT", 16, -16)
 title:SetText("SaveTheDay Settings")
 
+-- SLIDER (Health Threshold)
 local slider = CreateFrame("Slider", "SaveTheDayThresholdSlider", panel, "OptionsSliderTemplate")
 slider:SetPoint("TOPLEFT", 20, -60)
 slider:SetMinMaxValues(1, 99)
@@ -51,6 +53,7 @@ end)
 getglobal(slider:GetName() .. "Low"):SetText("1%")
 getglobal(slider:GetName() .. "High"):SetText("99%")
 
+-- CHECKBOX (Sound)
 local soundCheck = CreateFrame("CheckButton", "SaveTheDaySoundCheck", panel, "ChatConfigCheckButtonTemplate")
 soundCheck:SetPoint("TOPLEFT", 20, -110)
 getglobal(soundCheck:GetName() .. "Text"):SetText("Play Warning Sound")
@@ -64,7 +67,7 @@ Settings.RegisterAddOnCategory(category)
 -- 3. VISUALS & LOGIC
 -- =========================================================================
 
--- Alert Frame (Text Only)
+-- Alert Frame (Text Only - No Star, No Map Ping)
 local alertFrame = CreateFrame("Frame", "SaveTheDayAlert", UIParent)
 alertFrame:SetSize(400, 100)
 alertFrame:SetPoint("CENTER", 0, 150)
@@ -72,30 +75,18 @@ alertFrame:Hide()
 
 local text = alertFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
 text:SetPoint("CENTER")
-text:SetTextColor(1, 0.2, 0.2) -- Red
-
--- Helper Function: Ping Player's Location
-local function PingSelf()
-    -- Classic Era Safe Method
-    local mapID = C_Map.GetBestMapForUnit("player")
-    if not mapID then return end
-
-    local mapPos = C_Map.GetPlayerMapPosition(mapID, "player")
-    if mapPos then
-        Minimap:PingLocation(mapPos.x, mapPos.y)
-    end
-end
+text:SetTextColor(1, 0.2, 0.2) -- Red Color
 
 -- Scanner State
 local scanFrame = CreateFrame("Frame")
 local timeSinceLastScan = 0
 local SCAN_INTERVAL = 0.1 
-local PING_COOLDOWN = 3
-local lastPingTime = 0
+local SOUND_COOLDOWN = 3 -- Don't spam the sound
+local lastSoundTime = 0
 local isTesting = false 
 
 scanFrame:SetScript("OnUpdate", function(self, elapsed)
-    if isTesting then return end -- Pause during test
+    if isTesting then return end -- Pause logic during test
 
     timeSinceLastScan = timeSinceLastScan + elapsed
     if timeSinceLastScan < SCAN_INTERVAL then return end
@@ -107,10 +98,11 @@ scanFrame:SetScript("OnUpdate", function(self, elapsed)
     local dyingName = nil
     local THRESHOLD = SaveTheDayDB.threshold
 
-    -- Get Nameplates (READ ONLY - SAFE)
+    -- Get Nameplates (READ ONLY - 100% Safe)
     local nameplates = C_NamePlate.GetNamePlates()
     
     for _, plate in pairs(nameplates) do
+        -- We just look at the data. We do not touch the frame.
         local unitFrame = plate.UnitFrame
         local unit = unitFrame and unitFrame.unit
         
@@ -122,7 +114,7 @@ scanFrame:SetScript("OnUpdate", function(self, elapsed)
             if hpPercent > 0 and hpPercent <= THRESHOLD then
                 foundDyingPlayer = true
                 dyingName = UnitName(unit)
-                break 
+                break -- Found one! Stop looking.
             end
         end
     end
@@ -131,17 +123,17 @@ scanFrame:SetScript("OnUpdate", function(self, elapsed)
         alertFrame:Show()
         text:SetText("SAVE " .. string.upper(dyingName) .. "!")
         
-        if (GetTime() - lastPingTime > PING_COOLDOWN) then
-            PingSelf() 
+        -- Play Sound (with cooldown)
+        if (GetTime() - lastSoundTime > SOUND_COOLDOWN) then
             if SaveTheDayDB.sound then PlaySound(12867) end
-            lastPingTime = GetTime()
+            lastSoundTime = GetTime()
         end
     else
         alertFrame:Hide()
     end
 end)
 
--- TEST COMMAND
+-- TEST COMMAND (/std)
 SLASH_SAVETHEDAY1 = "/std"
 SlashCmdList["SAVETHEDAY"] = function(msg)
     isTesting = true
@@ -151,7 +143,6 @@ SlashCmdList["SAVETHEDAY"] = function(msg)
     text:SetText("TEST WARNING!")
     
     if SaveTheDayDB.sound then PlaySound(12867) end
-    PingSelf() 
     
     C_Timer.After(5, function() 
         isTesting = false
